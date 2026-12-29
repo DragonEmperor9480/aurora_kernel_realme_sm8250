@@ -93,17 +93,6 @@ struct ux_sched_cputopo ux_sched_cputopo;
 
 #ifdef CONFIG_OPLUS_FEATURE_SCHED_SPREAD
 DEFINE_PER_CPU(struct task_count_rq, task_lb_count);
-void init_rq_cpu(int cpu)
-{
-	per_cpu(task_lb_count, cpu).ux_low = 0;
-	per_cpu(task_lb_count, cpu).ux_high = 0;
-	per_cpu(task_lb_count, cpu).top_low = 0;
-	per_cpu(task_lb_count, cpu).top_high = 0;
-	per_cpu(task_lb_count, cpu).foreground_low = 0;
-	per_cpu(task_lb_count, cpu).foreground_high = 0;
-	per_cpu(task_lb_count, cpu).background_low = 0;
-	per_cpu(task_lb_count, cpu).background_high = 0;
-}
 #endif /* CONFIG_OPLUS_FEATURE_SCHED_SPREAD */
 
 static inline void sched_init_ux_cputopo(void)
@@ -680,7 +669,7 @@ void sched_assist_spread_tasks(struct task_struct *p, cpumask_t new_allowed_cpus
 		int start_cpu, int skip_cpu, cpumask_t *cpus, bool strict)
 {
 	int sched_type = task_lb_sched_type(p);
-	int cluster;
+	int cluster, cpu;
 	cpumask_t visit_cpus;
 	int lowest_nr = INT_MAX;
 	int lowest_nr_load = INT_MAX;
@@ -710,6 +699,12 @@ void sched_assist_spread_tasks(struct task_struct *p, cpumask_t new_allowed_cpus
 		strict = true;
 		order_index = cputopo.cls_nr - 1;
 		end_index = (p->pid == p->tgid) ? 0 : 1;
+
+		/* RT tasks are not in task_lb_count, do not wait behind them */
+		for_each_cpu(cpu, cpu_active_mask) {
+			if (rt_rq_is_runnable(&cpu_rq(cpu)->rt))
+				cpumask_clear_cpu(cpu, &new_allowed_cpus);
+		}
 	}
 
 	/* in launch or animation scene, force scheduler to spread tasks */
