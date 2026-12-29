@@ -207,9 +207,6 @@ extern int ux_prefer_cpu[];
 noinline int tracing_mark_write(const char *buf);
 void ux_init_rq_data(struct rq *rq);
 void ux_init_cpu_data(void);
-#ifdef CONFIG_OPLUS_FEATURE_SCHED_SPREAD
-void init_rq_cpu(int cpu);
-#endif
 
 bool test_list_pick_ux(struct task_struct *task);
 void enqueue_ux_thread(struct rq *rq, struct task_struct *p);
