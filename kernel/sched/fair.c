@@ -3372,6 +3372,13 @@ static inline void cfs_rq_util_change(struct cfs_rq *cfs_rq, int flags)
 
 static inline int per_task_boost(struct task_struct *p)
 {
+#ifdef CONFIG_NOTHING_PER_TASK_BOOST
+	int nt_boost = READ_ONCE(p->nt_boost);
+
+	if (nt_boost)
+		return nt_boost;
+
+#endif
 	if (p->boost_period) {
 		if (sched_clock() > p->boost_expires) {
 			p->boost_period = 0;

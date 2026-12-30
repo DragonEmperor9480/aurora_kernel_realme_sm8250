@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-only
+menu "Nothing OS performance interfaces"
+
+config NOTHING_PER_TASK_BOOST
+	bool "Per-task boost node of Nothing OS"
+	depends on SMP && SYSCTL
+	help
+	  Adds /proc/sys/walt/nt_sched_per_task_boost. The UI booster of
+	  Nothing OS writes "<tid> <boost>" to it to place the threads of an
+	  animation on faster CPUs, and "<tid> 0" to end the boost.
+
+endmenu

@@ -962,6 +962,9 @@ struct task_struct {
 	int				boost;
 	u64				boost_period;
 	u64				boost_expires;
+#ifdef CONFIG_NOTHING_PER_TASK_BOOST
+	int				nt_boost;
+#endif
 #ifdef CONFIG_SCHED_WALT
 	struct ravg ravg;
 	/*
