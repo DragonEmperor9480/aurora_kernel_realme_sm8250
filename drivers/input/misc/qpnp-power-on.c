@@ -26,7 +26,7 @@
 #include <linux/regulator/machine.h>
 #include <linux/regulator/of_regulator.h>
 
-#ifdef OPLUS_FEATURE_THEIA
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_THEIA)
 #include <soc/oplus/system/oplus_bscheck.h>
 #include <soc/oplus/system/oplus_brightscreen_check.h>
 #endif
@@ -1069,7 +1069,7 @@ static int qpnp_pon_input_dispatch(struct qpnp_pon *pon, u32 pon_type)
 	#endif
 	#endif /* OPLUS_FEATURE_QCOM_PMICWD */
 
-	#ifdef OPLUS_FEATURE_THEIA
+	#if IS_ENABLED(CONFIG_OPLUS_FEATURE_THEIA)
 	pr_err("keycode = %d,key_st = %d  old_state= %d   %d \n",cfg->key_code, key_status,cfg->old_state ,KEY_POWER);
 	if(cfg->key_code == KEY_POWER && key_status == 1 && cfg->old_state == 0){
 		//we should canel per work
