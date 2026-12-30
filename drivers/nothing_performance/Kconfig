@@ -9,4 +9,12 @@ config NOTHING_PER_TASK_BOOST
 	  Nothing OS writes "<tid> <boost>" to it to place the threads of an
 	  animation on faster CPUs, and "<tid> 0" to end the boost.
 
+config NOTHING_NAMED_THREAD_AFFINITY
+	bool "CPU affinity by thread name for Nothing OS"
+	depends on SMP && PROC_FS
+	help
+	  Adds /proc/nt_named_thread_affinity. Nothing OS selects one process
+	  and the CPUs for its threads by name prefix. The process cannot
+	  change the affinity of the matching threads itself.
+
 endmenu

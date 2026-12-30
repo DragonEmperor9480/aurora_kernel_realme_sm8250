@@ -11,6 +11,7 @@
 #include "../sched_assist/sa_balance.h"
 
 #include <linux/nospec.h>
+#include <linux/nt_performance.h>
 
 #include <linux/kcov.h>
 #include <linux/irq.h>
@@ -6074,6 +6075,8 @@ long sched_setaffinity(pid_t pid, const struct cpumask *in_mask)
 	if (retval)
 		goto out_free_new_mask;
 
+	if (nt_named_thread_skip_setaffinity(p))
+		goto out_free_new_mask;
 
 	cpuset_cpus_allowed(p, cpus_allowed);
 	cpumask_and(new_mask, in_mask, cpus_allowed);
