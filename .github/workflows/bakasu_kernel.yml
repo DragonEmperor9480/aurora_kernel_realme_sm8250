@@ -22,7 +22,7 @@ jobs:
           python3 python-is-python3 \
           zip unzip cpio rsync curl gawk \
           gcc g++ \
-          binutils-aarch64-linux-gnu
+          binutils-aarch64-linux-gnu mkbootimg
 
     - name: Clone Clang 23
       run: |
@@ -148,6 +148,50 @@ jobs:
         ccache -s
         du -sh out/.thinlto-cache
         package
+
+    # boot.img = new kernel + new dtb + the ramdisk of the phone (.github/boot),
+    # with the header values of its current boot.img. The flashable zip makes
+    # the same image on the phone.
+    - name: Make boot.img and dtbo.img
+      run: |
+        mkdir -p images
+        mkbootimg --header_version 2 \
+          --os_version 12.0.0 --os_patch_level 2025-06-01 \
+          --kernel out/arch/arm64/boot/Image \
+          --ramdisk .github/boot/ramdisk.cpio.gz \
+          --dtb out/arch/arm64/boot/dtb \
+          --pagesize 4096 --base 0 --kernel_offset 0x8000 \
+          --ramdisk_offset 0x1000000 --second_offset 0 \
+          --tags_offset 0x100 --dtb_offset 0x1f00000 \
+          --cmdline 'console=ttyMSM0,115200n8 earlycon=msm_geni_serial,0xa90000 androidboot.hardware=qcom androidboot.console=ttyMSM0 androidboot.memcg=1 lpm_levels.sleep_disabled=1 video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=0x237 service_locator.enable=1 androidboot.usbcontroller=a600000.dwc3 swiotlb=2048 loop.max_part=7 cgroup.memory=nokmem,nosocket reboot=panic_warm kpti=off buildvariant=user' \
+          -o images/boot.img
+        cp out/arch/arm64/boot/dtbo.img images/
+
+        # Fill up to the partition sizes, like the images in nos-porter/firmware
+        pad() {
+          if [ "$(stat -c %s "$1")" -gt "$2" ]; then
+            echo "$1 is larger than its partition"
+            exit 1
+          fi
+          truncate -s "$2" "$1"
+        }
+        pad images/boot.img 100663296
+        pad images/dtbo.img 25165824
+        ls -l images
+
+    - name: Upload boot.img
+      uses: actions/upload-artifact@v7
+      with:
+        path: images/boot.img
+        archive: false # the plain file, not in a zip
+        if-no-files-found: error
+
+    - name: Upload dtbo.img
+      uses: actions/upload-artifact@v7
+      with:
+        path: images/dtbo.img
+        archive: false # the plain file, not in a zip
+        if-no-files-found: error
 
     - name: Upload flashable zip
       uses: actions/upload-artifact@v4
