@@ -97,6 +97,7 @@ int tp_1v8_power = 0;
 
 /*******Part2:declear Area********************************/
 static void speedup_resume(struct work_struct *work);
+static void tp_report_fp_key(struct touchpanel_data *ts, bool down);
 static void lcd_trigger_load_tp_fw(struct work_struct *work);
 static void lcd_tp_refresh_work(struct work_struct *work);
 static void tp_rate_calc(struct touchpanel_data *ts, tp_rate tp_rate_type);
@@ -476,6 +477,7 @@ static void tp_exception_handle(struct touchpanel_data *ts)
 	if (ts->fingerprint_underscreen_support) {
 		ts->fp_info.touch_state = 0;
 		opticalfp_irq_handler(&ts->fp_info);
+		tp_report_fp_key(ts, false);
 	}
 	if (ts->exception_upload_support) {
 		tp_exception_report(&ts->exception_data, EXCEP_IRQ, "tp_exception_handle", sizeof("tp_exception_handle"));
@@ -545,6 +547,28 @@ int sec_double_tap(struct gesture_info *gesture)
 		}
 	}
 	return 0;
+}
+
+/*
+ * Nothing OS: with the screen off the panel only reports gestures, so the
+ * system cannot see a finger on the fingerprint sensor. Its PhoneWindowManager
+ * expects scan code 249 (unused in input-event-codes.h): down = finger on the
+ * sensor, up = finger lifted. SystemUI then turns the display on and lights
+ * the spot for the optical sensor.
+ * Only a screen-off gesture presses the key. The release can also come from
+ * the normal touch path, as the display turns on while the finger is down.
+ */
+#define KEY_NT_FINGER 249
+
+static void tp_report_fp_key(struct touchpanel_data *ts, bool down)
+{
+	if (ts->fp_key_down == down) {
+		return;
+	}
+	ts->fp_key_down = down;
+	input_report_key(ts->input_dev, KEY_NT_FINGER, down);
+	input_sync(ts->input_dev);
+	TPD_INFO("fingerprint key %s\n", down ? "down" : "up");
 }
 
 static void tp_gesture_handle(struct touchpanel_data *ts)
@@ -624,6 +648,7 @@ static void tp_gesture_handle(struct touchpanel_data *ts)
 		}
 		opticalfp_irq_handler(&ts->fp_info);
 		notify_display_fpd(true);
+		tp_report_fp_key(ts, true);
 	} else if (gesture_info_temp.gesture_type == FingerprintUp) {
 		ts->fp_info.touch_state = 0;
 		if (ts->screenoff_fingerprint_info_support) {
@@ -632,6 +657,7 @@ static void tp_gesture_handle(struct touchpanel_data *ts)
 		}
 		opticalfp_irq_handler(&ts->fp_info);
 		notify_display_fpd(false);
+		tp_report_fp_key(ts, false);
 	}
 }
 
@@ -1232,6 +1258,7 @@ static void tp_fingerprint_handle(struct touchpanel_data *ts)
 		TPD_INFO("screen on up : (%d, %d)\n", ts->fp_info.x, ts->fp_info.y);
 		ts->fp_info.touch_state = 0;
 		opticalfp_irq_handler(&ts->fp_info);
+		tp_report_fp_key(ts, false);
 	} else if (ts->fp_info.touch_state) {
 		opticalfp_irq_handler(&ts->fp_info);
 	}
@@ -6401,6 +6428,7 @@ static ssize_t proc_fp_enable_write(struct file *file, const char __user *buffer
 	ts->fp_enable = value;
 	if (!ts->fp_enable) {
 		ts->fp_info.touch_state = 0;        //reset touch state
+		tp_report_fp_key(ts, false);
 	}
 	if (!ts->is_suspended && (ts->suspend_state == TP_SPEEDUP_RESUME_COMPLETE)) {
 		ts->ts_ops->enable_fingerprint(ts->chip_data, !!ts->fp_enable);
@@ -6923,6 +6951,9 @@ static int init_input_device(struct touchpanel_data *ts)
 #ifdef CONFIG_OPLUS_TP_APK
 		set_bit(KEY_POWER, ts->input_dev->keybit);
 #endif //end of CONFIG_OPLUS_TP_APK
+	}
+	if (ts->fingerprint_underscreen_support) {
+		set_bit(KEY_NT_FINGER, ts->input_dev->keybit);
 	}
 
 	ts->kpd_input_dev->name = TPD_DEVICE"_kpd";
@@ -8495,6 +8526,7 @@ static int tp_suspend(struct device *dev)
 		operate_mode_switch(ts);
 		ts->fp_info.touch_state = 0;
 		opticalfp_irq_handler(&ts->fp_info);
+		tp_report_fp_key(ts, false);
 		goto EXIT;
 	}
 

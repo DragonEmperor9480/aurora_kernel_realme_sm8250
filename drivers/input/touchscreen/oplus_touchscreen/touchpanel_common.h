@@ -889,6 +889,7 @@ struct touchpanel_data {
 	struct gesture_info    gesture;                     /*gesture related info*/
 	struct touch_major_limit touch_major_limit;         /*used for control touch major reporting area*/
 	struct fp_underscreen_info fp_info;                 /*tp info used for underscreen fingerprint*/
+	bool fp_key_down;                                   /*KEY_NT_FINGER was reported down*/
 	struct pen_config		pen_config;
 
 	struct work_struct     speed_up_work;               /*using for speedup resume*/
